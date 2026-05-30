@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Helpdesk</title>
+    <link rel="stylesheet" href="styles/mobile.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .helpdesk-content {
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .ticket {
+            background: var(--bg-alt);
+            padding: 16px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ticket-status {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+            width: fit-content;
+        }
+        .status-open { background: var(--primary-light); color: var(--primary-dark); }
+        .status-progress { background: var(--warning-bg); color: var(--warning-text); }
+        .status-resolved { background: var(--success-bg); color: var(--success-text); }
+
+        /* Photo Upload preview */
+        .photo-preview-box {
+            display: none;
+            width: 80px;
+            height: 80px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            position: relative;
+            background: #eee;
+        }
+        .photo-preview-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Rating Stars */
+        .stars-container {
+            display: flex;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .star {
+            color: #d1d5db;
+            cursor: pointer;
+            width: 22px;
+            height: 22px;
+        }
+        .star.filled {
+            color: #fbbf24;
+            fill: #fbbf24;
+        }
+    </style>
+</head>
+<body>
+    <div class="mobile-container">
+        <!-- Header -->
+        <header class="app-header">
+            <a href="index.html" style="color: var(--text);"><i data-lucide="chevron-left"></i></a>
+            <h2 style="font-family: var(--font-heading); font-size: 1.1rem; font-weight: 800;" id="helpdeskTitle">Helpdesk Support</h2>
+            <button class="btn-mobile" id="toggleFormBtn" style="width: auto; padding: 6px 12px; border-radius: 12px; font-size: 0.75rem;" onclick="toggleNewTicketForm()">New Ticket</button>
+        </header>
+
+        <div class="app-content">
+            <!-- Ticket creation wizard -->
+            <div class="helpdesk-content" id="newTicketForm" style="display: none; animation: fadeIn 200ms ease;">
+                <h3 style="font-family: var(--font-heading); font-size: 1rem; margin-bottom: 8px;">Raise Maintenance Complaint</h3>
+                
+                <div class="form-group">
+                    <label>Complaint Type / Category</label>
+                    <select class="input-mobile" id="ticketCategory">
+                        <option value="Plumbing">Plumbing Leakage / Drains</option>
+                        <option value="Electrical">Electrical Flicker / Power</option>
+                        <option value="Elevator">Elevator Elevator Fault</option>
+                        <option value="Security">Security Patrol / Gate Issue</option>
+                        <option value="Others">General / Others</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Priority SLA Urgency</label>
+                    <select class="input-mobile" id="ticketPriority">
+                        <option value="low">Low (Standard 48h turnaround)</option>
+                        <option value="medium">Medium (Target 24h turnaround)</option>
+                        <option value="high">High (Urgent 12h SLA escalation)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Brief Headline</label>
+                    <input type="text" class="input-mobile" id="ticketTitle" placeholder="e.g. Broken pipe leakage in Kitchen">
+                </div>
+
+                <div class="form-group">
+                    <label>Additional Notes / Details</label>
+                    <textarea class="input-mobile" id="ticketDesc" rows="3" style="resize: none;" placeholder="Provide details like flat location, specific symptoms..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Attach Photo Capture (Optional)</label>
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <input type="file" id="ticketPhoto" style="display: none;" onchange="previewPhoto(event)">
+                        <button class="btn-mobile" style="width: auto; padding: 8px 14px; background: var(--bg-alt); color: var(--text-muted); border: 1px solid var(--border);" onclick="document.getElementById('ticketPhoto').click()"><i data-lucide="camera" style="display:inline-block; width:16px; vertical-align:middle; margin-right:4px;"></i> Upload</button>
+                        <div class="photo-preview-box" id="photoPreview">
+                            <img class="photo-preview-img" id="previewImg" src="">
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn-mobile" style="margin-top: 10px;" onclick="submitNewComplaint()"><i data-lucide="file-check"></i> Submit Ticket</button>
+            </div>
+
+            <!-- Tickets listing -->
+            <div class="helpdesk-content" id="ticketsListWrapper">
+                <h3 style="font-family: var(--font-heading); font-size: 0.95rem; margin-bottom: 8px;">Active Complaints</h3>
+                
+                <div id="ticketsContainer">
+                    <div class="ticket" id="tk-1">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span class="ticket-status status-progress">In Progress</span>
+                            <span style="font-size:0.65rem; color:var(--text-muted);">22 May, 10:15 AM</span>
+                        </div>
+                        <b style="font-size:0.875rem;">Elevator focus in Tower T7</b>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">The left elevator is making a grinding noise between floors 10 and 12.</p>
+                        <div style="font-size:0.75rem; color:var(--primary-dark); font-weight:600; margin-top: 4px;">Assigned to: Maintenance Operator</div>
+                    </div>
+
+                    <div class="ticket" id="tk-2">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span class="ticket-status status-resolved">Resolved</span>
+                            <span style="font-size:0.65rem; color:var(--text-muted);">20 May, 04:30 PM</span>
+                        </div>
+                        <b style="font-size:0.875rem;">Water leakage in Kitchen</b>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">Pipe fix completed. Resident confirmed resolution.</p>
+                        
+                        <!-- Dynamic Rating Stars -->
+                        <div style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px;">
+                            <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">Rate technician service:</span>
+                            <div class="stars-container" id="stars-tk-2">
+                                <i data-lucide="star" class="star" onclick="rateTicket('tk-2', 1)"></i>
+                                <i data-lucide="star" class="star" onclick="rateTicket('tk-2', 2)"></i>
+                                <i data-lucide="star" class="star" onclick="rateTicket('tk-2', 3)"></i>
+                                <i data-lucide="star" class="star" onclick="rateTicket('tk-2', 4)"></i>
+                                <i data-lucide="star" class="star" onclick="rateTicket('tk-2', 5)"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Tab Bar -->
+        <nav class="bottom-nav">
+            <a href="index.html" class="nav-item"><i data-lucide="home"></i> Home</a>
+            <a href="amenities.html" class="nav-item"><i data-lucide="calendar"></i> Booking</a>
+            <a href="helpdesk.html" class="nav-item active"><i data-lucide="wrench"></i> Helpdesk</a>
+            <a href="payments.html" class="nav-item"><i data-lucide="credit-card"></i> Pay</a>
+        </nav>
+    </div>
+
+    <script>
+        // Check local storage for persistent theme
+        if (localStorage.getItem("theme-dark") === "true") {
+            document.querySelector('.mobile-container').classList.add('dark-theme');
+        }
+
+        lucide.createIcons();
+
+        let isFormVisible = false;
+
+        function toggleNewTicketForm() {
+            isFormVisible = !isFormVisible;
+            const form = document.getElementById('newTicketForm');
+            const btn = document.getElementById('toggleFormBtn');
+            const wrapper = document.getElementById('ticketsListWrapper');
+            const title = document.getElementById('helpdeskTitle');
+            
+            if(isFormVisible) {
+                form.style.display = 'flex';
+                wrapper.style.display = 'none';
+                btn.innerText = "Show List";
+                btn.style.background = "var(--bg-alt)";
+                btn.style.color = "var(--text-muted)";
+                btn.style.border = "1px solid var(--border)";
+                title.innerText = "Raise Ticket";
+            } else {
+                form.style.display = 'none';
+                wrapper.style.display = 'flex';
+                btn.innerText = "New Ticket";
+                btn.style.background = "var(--primary-dark)";
+                btn.style.color = "white";
+                btn.style.border = "none";
+                title.innerText = "Helpdesk Support";
+            }
+            lucide.createIcons();
+        }
+
+        // Preview local attached photo
+        function previewPhoto(event) {
+            const input = event.target;
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const previewBox = document.getElementById('photoPreview');
+                    const previewImg = document.getElementById('previewImg');
+                    previewImg.src = e.target.result;
+                    previewBox.style.display = 'block';
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // Submit ticket complaint
+        function submitNewComplaint() {
+            const category = document.getElementById('ticketCategory').value;
+            const priority = document.getElementById('ticketPriority').value;
+            const title = document.getElementById('ticketTitle').value;
+            const desc = document.getElementById('ticketDesc').value;
+            
+            if(!title || !desc) {
+                alert("Please fill in complaint headline and details.");
+                return;
+            }
+            
+            // Create ticket row
+            const tkContainer = document.getElementById('ticketsContainer');
+            const ticket = document.createElement('div');
+            ticket.className = "ticket";
+            
+            const now = new Date();
+            const dateStr = now.toLocaleDateString([], { day: 'numeric', month: 'short' });
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            ticket.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="ticket-status status-open">Open</span>
+                    <span style="font-size:0.65rem; color:var(--text-muted);">${dateStr}, ${timeStr}</span>
+                </div>
+                <b style="font-size:0.875rem;">${title} (${category})</b>
+                <p style="font-size:0.75rem; color:var(--text-muted); margin:0;">${desc}</p>
+                <div style="font-size:0.75rem; color:var(--text-muted); font-weight:600; margin-top: 4px;">Awaiting operator dispatch (SLA target: ${priority === 'high' ? '12h' : priority === 'medium' ? '24h' : '48h'})</div>
+            `;
+            
+            tkContainer.insertBefore(ticket, tkContainer.firstChild);
+            
+            // Clear inputs
+            document.getElementById('ticketTitle').value = "";
+            document.getElementById('ticketDesc').value = "";
+            document.getElementById('photoPreview').style.display = 'none';
+            document.getElementById('previewImg').src = "";
+            document.getElementById('ticketPhoto').value = "";
+            
+            toggleNewTicketForm();
+            alert(`Ticket raised successfully. Status: Open. SLA Dispatch timer initialized.`);
+        }
+
+        // Live Star rating interactions
+        function rateTicket(ticketId, rating) {
+            const starsContainer = document.getElementById(`stars-${ticketId}`);
+            const stars = starsContainer.querySelectorAll('.star');
+            
+            stars.forEach((star, index) => {
+                if (index < rating) {
+                    star.classList.add('filled');
+                } else {
+                    star.classList.remove('filled');
+                }
+            });
+            
+            alert(`Feedback submitted! You rated the technician service: ${rating} Stars.`);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Home Portal</title>
+    <link rel="stylesheet" href="styles/mobile.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* CSS helpers for modal and toasts */
+        .toast {
+            position: absolute;
+            bottom: 85px;
+            left: 20px;
+            right: 20px;
+            background: #0f172a;
+            color: white;
+            padding: 12px 18px;
+            border-radius: var(--radius-sm);
+            font-size: 0.8125rem;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+        
+        .notification-badge-red {
+            width: 8px;
+            height: 8px;
+            background: var(--error);
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            right: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="mobile-container">
+        <!-- Slide-down Gate Alert Notification -->
+        <div class="gate-alert" id="gatePushAlert">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <div style="background: var(--warning-bg); padding: 8px; border-radius: 50%; display: flex; align-items: center;">
+                        <i data-lucide="bell-ring" style="color: var(--warning); width: 20px; height: 20px;"></i>
+                    </div>
+                    <div>
+                        <h4 style="font-size: 0.875rem; font-weight: 700; font-family: var(--font-heading);">Gate Arrival Request</h4>
+                        <p style="font-size: 0.7rem; color: var(--text-muted);">Main Gate IN • Waiting 15s</p>
+                    </div>
+                </div>
+                <span class="badge-m badge-m-warning" id="alertVisitorType">Delivery</span>
+            </div>
+            <p style="font-size: 0.8125rem; margin-bottom: 16px;">
+                <b><span id="alertVisitorName">Zomato Delivery Rider</span></b> requests permission to enter for unit <b>T7-1204</b>.
+            </p>
+            <div style="display: flex; gap: 12px;">
+                <button class="btn-mobile" style="flex: 1; padding: 10px; background: var(--error-bg); color: var(--error-text);" onclick="respondGatePush(false)">Deny Access</button>
+                <button class="btn-mobile" style="flex: 1; padding: 10px; background: var(--success); color: white;" onclick="respondGatePush(true)">Approve Entry</button>
+            </div>
+        </div>
+
+        <!-- App Header -->
+        <header class="app-header">
+            <div class="greeting">
+                <h1>Hi, Ansh!</h1>
+                <p>Flat T7-1204, Marvel Towers</p>
+            </div>
+            <!-- Avatar triggers theme toggle for testing dark mode in PWA! -->
+            <div style="position: relative; cursor: pointer;" onclick="toggleMobileTheme()">
+                <div class="avatar" style="width:40px; height:40px; background:var(--primary-light); border-radius:50%; display:flex; align-items:center; justify-content:center; border: 2px solid var(--primary);">
+                    <i data-lucide="user" style="color: var(--primary-dark); width: 20px;"></i>
+                </div>
+                <div class="notification-badge-red"></div>
+            </div>
+        </header>
+
+        <!-- Main Scrolling Content -->
+        <div class="app-content">
+            <!-- Dues Banner -->
+            <section class="stat-card">
+                <p style="opacity: 0.85; margin: 0; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Outstanding Maintenance Dues</p>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+                    <div>
+                        <h2 style="font-size: 1.85rem; font-family: var(--font-heading); font-weight: 800; letter-spacing: -0.02em;" id="outstandingDuesVal">₹5,400</h2>
+                        <p style="font-size: 0.65rem; opacity: 0.8; margin-top: 2px;">INV-2026-0504 • Due in 3 days</p>
+                    </div>
+                    <a href="payments.html" class="btn-mobile" style="width: auto; padding: 10px 18px; background: white; color: var(--primary-dark); text-decoration: none; border-radius: 12px; font-size: 0.8125rem;">Pay Dues</a>
+                </div>
+            </section>
+
+            <!-- Quick Actions Grid scrollable -->
+            <h2 class="section-title">Quick Services</h2>
+            <div class="card-scroll">
+                <a href="pre-approve.html" class="action-card">
+                    <i data-lucide="user-plus"></i>
+                    <span>Invite Guest</span>
+                </a>
+                <a href="helpdesk.html" class="action-card" style="background: rgba(16, 185, 129, 0.12); color: var(--success-text);">
+                    <i data-lucide="wrench"></i>
+                    <span>Helpdesk</span>
+                </a>
+                <a href="amenities.html" class="action-card" style="background: rgba(245, 158, 11, 0.12); color: var(--warning-text);">
+                    <i data-lucide="calendar"></i>
+                    <span>Book Amenity</span>
+                </a>
+                <a href="#" class="action-card" style="background: var(--border); color: var(--text-muted);" onclick="alert('Community Marketplace requires localized listings.')">
+                    <i data-lucide="shopping-bag"></i>
+                    <span>Marketplace</span>
+                </a>
+            </div>
+
+            <!-- Activity Logs list -->
+            <h2 class="section-title">Recent Gate Activity</h2>
+            <div class="visitor-list" id="activityList">
+                <div class="visitor-item">
+                    <div style="display:flex; gap:12px; align-items:center;">
+                        <div style="background:var(--primary-light); padding:8px; border-radius:12px; width:38px; height:38px; display:flex; align-items:center; justify-content:center;">
+                            <i data-lucide="user" style="color:var(--primary-dark); width:18px;"></i>
+                        </div>
+                        <div>
+                            <b style="font-size:0.8125rem;">Rahul Khanna (Guest)</b>
+                            <p style="margin:2px 0 0; font-size:0.65rem; color:var(--text-muted);">Main Gate IN • Entered 2h ago</p>
+                        </div>
+                    </div>
+                    <span class="badge-m badge-m-info">Guest</span>
+                </div>
+
+                <div class="visitor-item">
+                    <div style="display:flex; gap:12px; align-items:center;">
+                        <div style="background:var(--success-bg); padding:8px; border-radius:12px; width:38px; height:38px; display:flex; align-items:center; justify-content:center;">
+                            <i data-lucide="truck" style="color:var(--success-text); width:18px;"></i>
+                        </div>
+                        <div>
+                            <b style="font-size:0.8125rem;">Amazon Delivery</b>
+                            <p style="margin:2px 0 0; font-size:0.65rem; color:var(--text-muted);">Service Gate IN • Entered 4h ago</p>
+                        </div>
+                    </div>
+                    <span class="badge-m badge-m-success">Service</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating action button to generate quick pre-approvals -->
+        <div class="fab" onclick="location.href='pre-approve.html'">
+            <i data-lucide="qr-code"></i>
+        </div>
+
+        <!-- Bottom Tab Bar -->
+        <nav class="bottom-nav">
+            <a href="index.html" class="nav-item active"><i data-lucide="home"></i> Home</a>
+            <a href="amenities.html" class="nav-item"><i data-lucide="calendar"></i> Booking</a>
+            <a href="helpdesk.html" class="nav-item"><i data-lucide="wrench"></i> Helpdesk</a>
+            <a href="payments.html" class="nav-item"><i data-lucide="credit-card"></i> Pay</a>
+        </nav>
+
+        <!-- Notification Toast -->
+        <div class="toast" id="toastBox">
+            <span id="toastMsg">Allowed entry for Guest</span>
+            <button style="background:none; border:none; color:var(--primary); font-weight:700; cursor:pointer;" onclick="closeToast()">OK</button>
+        </div>
+    </div>
+
+    <script>
+        // Check local storage for persistent theme on load
+        if (localStorage.getItem("theme-dark") === "true") {
+            document.querySelector('.mobile-container').classList.add('dark-theme');
+        }
+
+        lucide.createIcons();
+
+        // Theme Toggle on profile pic click
+        function toggleMobileTheme() {
+            const isDark = document.querySelector('.mobile-container').classList.toggle('dark-theme');
+            localStorage.setItem("theme-dark", isDark ? "true" : "false");
+            showToast("Switched PWA Theme");
+        }
+
+        // Toast Helpers
+        function showToast(msg) {
+            const toast = document.getElementById('toastBox');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.style.display = 'flex';
+            setTimeout(closeToast, 4000);
+        }
+        function closeToast() {
+            document.getElementById('toastBox').style.display = 'none';
+        }
+
+        // Gate Push Approval workflow
+        function respondGatePush(approved) {
+            const name = document.getElementById('alertVisitorName').innerText;
+            const type = document.getElementById('alertVisitorType').innerText;
+            
+            // Hide notification alert
+            document.getElementById('gatePushAlert').style.display = 'none';
+            
+            if (approved) {
+                showToast(`Access GRANTED for ${name}.`);
+                
+                // Add to recent activity list dynamically
+                const actList = document.getElementById('activityList');
+                const item = document.createElement('div');
+                item.className = "visitor-item";
+                
+                let iconStr = "user";
+                let badgeClass = "badge-m-info";
+                if(type === "Delivery") {
+                    iconStr = "truck";
+                    badgeClass = "badge-m-warning";
+                } else if(type === "Cab") {
+                    iconStr = "car";
+                    badgeClass = "badge-m-info";
+                }
+                
+                item.innerHTML = `
+                    <div style="display:flex; gap:12px; align-items:center;">
+                        <div style="background:var(--success-bg); padding:8px; border-radius:12px; width:38px; height:38px; display:flex; align-items:center; justify-content:center;">
+                            <i data-lucide="${iconStr}" style="color:var(--success-text); width:18px;"></i>
+                        </div>
+                        <div>
+                            <b style="font-size:0.8125rem;">${name}</b>
+                            <p style="margin:2px 0 0; font-size:0.65rem; color:var(--text-muted);">Main Gate IN • Just Entered</p>
+                        </div>
+                    </div>
+                    <span class="badge-m ${badgeClass}">${type}</span>
+                `;
+                actList.insertBefore(item, actList.firstChild);
+                lucide.createIcons();
+            } else {
+                showToast(`Access DENIED for ${name}.`);
+            }
+        }
+
+        // Check Local Storage if payment was completed successfully to update outstanding dues dynamically!
+        if (localStorage.getItem("maintenancePaid") === "true") {
+            document.getElementById('outstandingDuesVal').innerText = "₹0";
+            document.getElementById('outstandingDuesVal').style.color = "var(--success)";
+        }
+
+        // Simulate a live arrival push alert from the security guard console after 8 seconds
+        setTimeout(() => {
+            document.getElementById('alertVisitorName').innerText = "Zomato Delivery Rider";
+            document.getElementById('alertVisitorType').innerText = "Delivery";
+            document.getElementById('alertVisitorType').className = "badge-m badge-m-warning";
+            document.getElementById('gatePushAlert').style.display = 'block';
+        }, 8000);
+
+        // Simulate a second guest arrival push alert after 25 seconds
+        setTimeout(() => {
+            if(document.getElementById('gatePushAlert').style.display === 'block') return;
+            document.getElementById('alertVisitorName').innerText = "Amit (Guest)";
+            document.getElementById('alertVisitorType').innerText = "Guest";
+            document.getElementById('alertVisitorType').className = "badge-m badge-m-info";
+            document.getElementById('gatePushAlert').style.display = 'block';
+        }, 25000);
+    </script>
+</body>
+</html>

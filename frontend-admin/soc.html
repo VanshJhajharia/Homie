@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Security SOC Dashboard</title>
+    <link rel="stylesheet" href="styles/tokens.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .soc-layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            height: calc(100vh - 120px);
+        }
+        @media (max-width: 1024px) {
+            .soc-layout {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+        }
+        
+        .panel-scrollable {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        /* CCTV Cam Grid */
+        .cctv-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .cam-feed {
+            background: #000;
+            aspect-ratio: 16/9;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            position: relative;
+            border: 2px solid var(--border);
+        }
+        .cam-label {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(15, 23, 42, 0.75);
+            color: #10b981;
+            padding: 4px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 10;
+        }
+        .cam-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        /* Activity Logs Feed */
+        .activity-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            padding: 4px;
+            max-height: 380px;
+            overflow-y: auto;
+        }
+        .feed-item {
+            font-size: 0.8125rem;
+            padding-left: 12px;
+            border-left: 2px solid var(--border);
+            position: relative;
+        }
+        .feed-item::before {
+            content: '';
+            position: absolute;
+            left: -5px;
+            top: 4px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--border);
+        }
+        .feed-item.alert::before { background: var(--error); }
+        .feed-item.success::before { background: var(--success); }
+        .feed-item-time {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Flashing Emergency State */
+        .lockdown-active {
+            animation: lockdown-pulse 1.5s infinite alternate;
+        }
+        @keyframes lockdown-pulse {
+            from { box-shadow: inset 0 0 40px rgba(244, 63, 94, 0.2); }
+            to { box-shadow: inset 0 0 100px rgba(244, 63, 94, 0.5); }
+        }
+
+        /* New Entry Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 200ms ease;
+        }
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            width: 90%;
+            max-width: 500px;
+            padding: 28px;
+            box-shadow: var(--shadow-lg);
+        }
+    </style>
+</head>
+<body>
+    <div class="layout" id="mainLayout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo-text">ResidentERP</div>
+                <button class="btn btn-secondary" style="padding: 6px;" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+            </div>
+            
+            <nav class="nav-group">
+                <a href="index.html" class="nav-item"><i data-lucide="layout-dashboard"></i> <span>Dashboard</span></a>
+                <a href="financials.html" class="nav-item"><i data-lucide="wallet"></i> <span>Financials</span></a>
+                <a href="soc.html" class="nav-item active"><i data-lucide="shield"></i> <span>Security SOC</span></a>
+                <a href="complaints.html" class="nav-item"><i data-lucide="message-square"></i> <span>Helpdesk</span></a>
+                <a href="#" class="nav-item" onclick="alert('Tower & Unit Management requires enterprise setup.')"><i data-lucide="home"></i> <span>Towers & Units</span></a>
+                <a href="#" class="nav-item" onclick="alert('System configuration and setup settings.')"><i data-lucide="settings"></i> <span>Settings</span></a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary" style="width: 100%;" onclick="toggleTheme()">
+                    <i data-lucide="sun" id="themeIcon"></i> <span id="themeText">Light Mode</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content" id="socMain">
+            <header class="top-bar">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <span class="pulse-ring" style="width: 8px; height: 8px; background: var(--success); border-radius: 50%;"></span>
+                    <div style="font-weight: 700; font-family: var(--font-heading); font-size: 1.15rem;">Gate Command SOC</div>
+                </div>
+                
+                <div style="display: flex; gap: 12px;">
+                    <button class="btn btn-secondary" onclick="openEntryModal()"><i data-lucide="user-plus"></i> New Visitor Pass</button>
+                    <button class="btn btn-danger" id="lockdownBtn" onclick="toggleLockdown()"><i data-lucide="lock"></i> EMERGENCY LOCKDOWN</button>
+                </div>
+            </header>
+
+            <div class="page-container soc-layout">
+                <!-- Left Hand Queue and CCTVs -->
+                <div style="display: flex; flex-direction: column; overflow: hidden;">
+                    <!-- CCTVs -->
+                    <div class="cctv-grid">
+                        <div class="cam-feed">
+                            <div class="cam-label"><span style="width:6px; height:6px; background:#10b981; border-radius:50%;"></span>Gate 1 - Entrance</div>
+                            <canvas class="cam-canvas" id="cam1"></canvas>
+                        </div>
+                        <div class="cam-feed">
+                            <div class="cam-label"><span style="width:6px; height:6px; background:#10b981; border-radius:50%;"></span>Gate 2 - Service</div>
+                            <canvas class="cam-canvas" id="cam2"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Live arrivals queue table -->
+                    <div class="card panel-scrollable" style="padding: 0; display: flex; flex-direction: column;">
+                        <div class="card-title" style="padding: 20px 24px 10px 24px; margin-bottom: 0;">
+                            <span>Live Arrival Approvals Queue</span>
+                            <span class="badge badge-warning" id="pendingBadge">3 Pending Approval</span>
+                        </div>
+                        <div class="table-responsive" style="flex: 1;">
+                            <table class="premium-table">
+                                <thead>
+                                    <tr>
+                                        <th>Visitor Profile</th>
+                                        <th>Type</th>
+                                        <th>Destination</th>
+                                        <th>Vehicle Number</th>
+                                        <th>Waiting Duration</th>
+                                        <th style="text-align: right;">Gate Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="queueBody">
+                                    <tr id="vis-1" data-name="Rahul Khanna" data-unit="T3-102" data-type="Guest">
+                                        <td><b>Rahul Khanna</b><br><small>+91 98765 43210</small></td>
+                                        <td><span class="badge badge-info">Personal</span></td>
+                                        <td>Tower T3-102</td>
+                                        <td>DL 3C XX 1234</td>
+                                        <td class="timer" data-seconds="165">2m 45s</td>
+                                        <td style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                                            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--error-bg); color: var(--error-text);" onclick="denyEntry('vis-1')">Deny</button>
+                                            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--success); color: white;" onclick="approveEntry('vis-1')">Approve</button>
+                                        </td>
+                                    </tr>
+                                    <tr id="vis-2" data-name="Flipkart Courier" data-unit="T7-405" data-type="Delivery">
+                                        <td><b>Flipkart Courier</b><br><small>+91 99999 88888</small></td>
+                                        <td><span class="badge badge-warning">Service</span></td>
+                                        <td>Tower T7-405</td>
+                                        <td>-</td>
+                                        <td class="timer" data-seconds="70">1m 10s</td>
+                                        <td style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                                            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--error-bg); color: var(--error-text);" onclick="denyEntry('vis-2')">Deny</button>
+                                            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--success); color: white;" onclick="approveEntry('vis-2')">Approve</button>
+                                        </td>
+                                    </tr>
+                                    <tr id="vis-3" data-name="Ola Cab" data-unit="T1-901" data-type="Cab">
+                                        <td><b>Ola Cab (MH 12 CR 9821)</b><br><small>+91 98888 77777</small></td>
+                                        <td><span class="badge" style="background:#e0f2fe; color:#0369a1;">Cab / Ride</span></td>
+                                        <td>Tower T1-901</td>
+                                        <td>MH 12 CR 9821</td>
+                                        <td class="timer" data-seconds="45">0m 45s</td>
+                                        <td style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                                            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--error-bg); color: var(--error-text);" onclick="denyEntry('vis-3')">Deny</button>
+                                            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--success); color: white;" onclick="approveEntry('vis-3')">Approve</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Hand SOC feeds and Watchlists -->
+                <div style="display: flex; flex-direction: column; gap: 24px; overflow: hidden;">
+                    <!-- Activity Logger -->
+                    <div class="card" style="display: flex; flex-direction: column; overflow: hidden; height: 350px;">
+                        <div class="card-title">Live Gate Feed Logs</div>
+                        <div class="panel-scrollable">
+                            <div class="activity-feed" id="feedLogs">
+                                <div class="feed-item">
+                                    <div><b>System:</b> Security shift supervisor initialized console.</div>
+                                    <div class="feed-item-time">18:40 PM</div>
+                                </div>
+                                <div class="feed-item success">
+                                    <div><b>Gate 1:</b> Resident Ansh Sharma approved Swiggy Delivery.</div>
+                                    <div class="feed-item-time">18:30 PM</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Watchlist Alerts panel -->
+                    <div class="card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                        <div class="card-title">Watchlist & Blacklists</div>
+                        <div class="panel-scrollable" style="display: flex; flex-direction: column; gap: 12px;">
+                            <div style="padding: 12px; background: #fee2e2; border-left: 4px solid var(--error); border-radius: var(--radius-sm); font-size: 0.8125rem;">
+                                <b style="color: var(--error-text);">BLACKLIST TRIGGER ALERT</b><br>
+                                Ramesh (Phone: +91 91234 56789) flagged: "Former electrician fired for theft. Do not permit entry."
+                            </div>
+                            <div style="padding: 12px; background: #fef9c3; border-left: 4px solid var(--warning); border-radius: var(--radius-sm); font-size: 0.8125rem;">
+                                <b style="color: var(--warning-text);">WATCHLIST PRE-ALERT</b><br>
+                                Tower C Elevator Inspector scheduled today. Verify technician ID card before authorization.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Quick Guard Entry Modal -->
+    <div class="modal" id="entryModal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 16px; font-family: var(--font-heading); font-size: 1.25rem;">New Gate Entry Pass</h3>
+            <div class="input-group">
+                <label>Visitor Full Name</label>
+                <input type="text" class="input-premium" id="visName" placeholder="e.g. Courier boy / Guest name">
+            </div>
+            <div class="input-group">
+                <label>Phone Number</label>
+                <input type="tel" class="input-premium" id="visPhone" placeholder="e.g. +91 99999 00000">
+            </div>
+            <div class="input-group">
+                <label>Visitor Classification</label>
+                <select class="input-premium" id="visClass">
+                    <option value="Guest">Guest / Personal</option>
+                    <option value="Delivery">Delivery / Logistics</option>
+                    <option value="Cab">Cab / Uber / Ola</option>
+                    <option value="Service">Technician / Helper</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Destination Flat (Lookup)</label>
+                <input type="text" class="input-premium" id="visUnit" placeholder="e.g. T7-1204">
+            </div>
+            <div class="input-group">
+                <label>Vehicle License Plate (Optional)</label>
+                <input type="text" class="input-premium" id="visVehicle" placeholder="e.g. DL 3C XX 5678">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
+                <button class="btn btn-secondary" onclick="closeEntryModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="createVisitorPass()">Create Pass</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        let lockdownActive = false;
+        let visitorIdIncrement = 4;
+
+        // Theme Toggle Logic
+        function toggleTheme() {
+            const body = document.body;
+            body.classList.toggle('dark-theme');
+            const themeIcon = document.getElementById('themeIcon');
+            const themeText = document.getElementById('themeText');
+            
+            if (body.classList.contains('dark-theme')) {
+                themeIcon.setAttribute('data-lucide', 'moon');
+                themeText.innerText = 'Dark Mode';
+            } else {
+                themeIcon.setAttribute('data-lucide', 'sun');
+                themeText.innerText = 'Light Mode';
+            }
+            lucide.createIcons();
+        }
+
+        // Sidebar Collapse Logic
+        function toggleSidebar() {
+            document.getElementById('mainLayout').classList.toggle('sidebar-collapsed');
+        }
+
+        // Modal triggers
+        function openEntryModal() {
+            document.getElementById('entryModal').style.display = 'flex';
+        }
+        function closeEntryModal() {
+            document.getElementById('entryModal').style.display = 'none';
+        }
+
+        // Guard manual entry pass creation
+        function createVisitorPass() {
+            const name = document.getElementById('visName').value;
+            const phone = document.getElementById('visPhone').value;
+            const type = document.getElementById('visClass').value;
+            const unit = document.getElementById('visUnit').value;
+            const vehicle = document.getElementById('visVehicle').value || "-";
+            
+            if(!name || !phone || !unit) {
+                alert("Please fill in visitor name, phone, and target flat.");
+                return;
+            }
+
+            // Watchlist check!
+            if (phone.includes("9123456789") || name.toLowerCase().includes("ramesh")) {
+                alert("CRITICAL WARNING: This person matches the system BLACKLIST. Permitting entry is BLOCKED.");
+                closeEntryModal();
+                addSystemFeedLog("alert", `Blacklist entry attempt: ${name} (Phone: ${phone}) blocked at Gate 1.`);
+                return;
+            }
+
+            const id = `vis-${visitorIdIncrement++}`;
+            const tableBody = document.getElementById('queueBody');
+            const tr = document.createElement('tr');
+            tr.id = id;
+            tr.setAttribute('data-name', name);
+            tr.setAttribute('data-unit', unit);
+            tr.setAttribute('data-type', type);
+            
+            let badgeTypeClass = "badge-info";
+            if (type === "Delivery") badgeTypeClass = "badge-warning";
+            else if (type === "Cab") badgeTypeClass = "badge-info";
+            
+            tr.innerHTML = `
+                <td><b>${name}</b><br><small>${phone}</small></td>
+                <td><span class="badge ${badgeTypeClass}">${type}</span></td>
+                <td>Tower ${unit}</td>
+                <td>${vehicle}</td>
+                <td class="timer" data-seconds="0">0m 0s</td>
+                <td style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                    <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--error-bg); color: var(--error-text);" onclick="denyEntry('${id}')">Deny</button>
+                    <button class="btn btn-primary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--success); color: white;" onclick="approveEntry('${id}')">Approve</button>
+                </td>
+            `;
+            
+            tableBody.insertBefore(tr, tableBody.firstChild);
+            closeEntryModal();
+            updatePendingBadge();
+            addSystemFeedLog("success", `Guard registered new entry: ${name} destinations Tower ${unit}.`);
+        }
+
+        // Approve entry
+        function approveEntry(id) {
+            const tr = document.getElementById(id);
+            const name = tr.getAttribute('data-name');
+            const unit = tr.getAttribute('data-unit');
+            
+            tr.parentNode.removeChild(tr);
+            updatePendingBadge();
+            addSystemFeedLog("success", `Approved: ${name} has entered and is heading to Flat ${unit}.`);
+            alert(`${name} access granted. Gate barrier opening.`);
+        }
+
+        // Deny entry
+        function denyEntry(id) {
+            const tr = document.getElementById(id);
+            const name = tr.getAttribute('data-name');
+            
+            tr.parentNode.removeChild(tr);
+            updatePendingBadge();
+            addSystemFeedLog("alert", `Access Denied: ${name} entry was refused at gate.`);
+            alert(`${name} access rejected. Entry logged.`);
+        }
+
+        // Update badge counting
+        function updatePendingBadge() {
+            const count = document.getElementById('queueBody').children.length;
+            document.getElementById('pendingBadge').innerText = `${count} Pending Approval`;
+            if(count === 0) {
+                document.getElementById('pendingBadge').className = "badge badge-success";
+                document.getElementById('pendingBadge').innerText = "All Cleared";
+            } else {
+                document.getElementById('pendingBadge').className = "badge badge-warning";
+            }
+        }
+
+        // Append real-time logs
+        function addSystemFeedLog(statusClass, text) {
+            const logs = document.getElementById('feedLogs');
+            const item = document.createElement('div');
+            item.className = `feed-item ${statusClass}`;
+            
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            item.innerHTML = `
+                <div><b>SOC Operator:</b> ${text}</div>
+                <div class="feed-item-time">${timeStr}</div>
+            `;
+            logs.insertBefore(item, logs.firstChild);
+        }
+
+        // Emergency Lockdown toggle
+        function toggleLockdown() {
+            lockdownActive = !lockdownActive;
+            const main = document.getElementById('socMain');
+            const btn = document.getElementById('lockdownBtn');
+            
+            if(lockdownActive) {
+                main.classList.add('lockdown-active');
+                btn.className = "btn btn-success";
+                btn.innerHTML = `<i data-lucide="unlock"></i> ACTIVATE GATES`;
+                addSystemFeedLog("alert", "EMERGENCY SYSTEM LOCKDOWN PROTOCOL ACTIVE. GATES CLOSED.");
+                alert("CRITICAL WARNING: System Lockdown is now ACTIVE. All digital entries are blocked.");
+            } else {
+                main.classList.remove('lockdown-active');
+                btn.className = "btn btn-danger";
+                btn.innerHTML = `<i data-lucide="lock"></i> EMERGENCY LOCKDOWN`;
+                addSystemFeedLog("success", "Emergency System Lockdown Protocol disengaged.");
+                alert("Lockdown disengaged. Standard security gate operations restored.");
+            }
+            lucide.createIcons();
+        }
+
+        // Increment Ticking Timers
+        setInterval(() => {
+            const timers = document.querySelectorAll('.timer');
+            timers.forEach(timer => {
+                let sec = parseInt(timer.getAttribute('data-seconds')) + 1;
+                timer.setAttribute('data-seconds', sec);
+                
+                const min = Math.floor(sec / 60);
+                const s = sec % 60;
+                timer.innerText = `${min}m ${s}s`;
+            });
+        }, 1000);
+
+        // Simulated Automatic Arrivals every 15 seconds!
+        const arrivalOptions = [
+            { name: "Zomato Delivery", unit: "T7-1204", type: "Delivery", vehicle: "-" },
+            { name: "Swiggy Instamart", unit: "T3-802", type: "Delivery", vehicle: "-" },
+            { name: "Suresh (Guest)", unit: "T1-401", type: "Guest", vehicle: "DL 9C Z 5678" },
+            { name: "Uber Cab", unit: "T7-101", type: "Cab", vehicle: "HR 26 AZ 9988" }
+        ];
+
+        setInterval(() => {
+            if (lockdownActive) return; // No arrivals during lockdown
+            
+            const random = arrivalOptions[Math.floor(Math.random() * arrivalOptions.length)];
+            const id = `vis-${visitorIdIncrement++}`;
+            const tableBody = document.getElementById('queueBody');
+            
+            const tr = document.createElement('tr');
+            tr.id = id;
+            tr.setAttribute('data-name', random.name);
+            tr.setAttribute('data-unit', random.unit);
+            tr.setAttribute('data-type', random.type);
+            
+            let badgeTypeClass = "badge-info";
+            if (random.type === "Delivery") badgeTypeClass = "badge-warning";
+            else if (random.type === "Cab") badgeTypeClass = "badge-info";
+            
+            tr.innerHTML = `
+                <td><b>${random.name}</b><br><small>+91 99000 88000</small></td>
+                <td><span class="badge ${badgeTypeClass}">${random.type}</span></td>
+                <td>Tower ${random.unit}</td>
+                <td>${random.vehicle}</td>
+                <td class="timer" data-seconds="0">0m 0s</td>
+                <td style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+                    <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--error-bg); color: var(--error-text);" onclick="denyEntry('${id}')">Deny</button>
+                    <button class="btn btn-primary" style="padding: 6px 12px; font-size: 0.8rem; background: var(--success); color: white;" onclick="approveEntry('${id}')">Approve</button>
+                </td>
+            `;
+            
+            tableBody.appendChild(tr);
+            updatePendingBadge();
+            addSystemFeedLog("success", `New arrival at Gate: ${random.name} destinations Flat ${random.unit}`);
+        }, 15000);
+
+        // CCTV Canvas Renderer Simulation (Canvas drawing loops!)
+        function startCCTV(canvasId, text) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = 400;
+            canvas.height = 225;
+            
+            let offset = 0;
+            function draw() {
+                // Clear
+                ctx.fillStyle = '#111';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw grid guidelines
+                ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < canvas.width; i += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i, canvas.height);
+                    ctx.stroke();
+                }
+                for (let i = 0; i < canvas.height; i += 30) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i);
+                    ctx.lineTo(canvas.width, i);
+                    ctx.stroke();
+                }
+                
+                // Draw some static panning figures
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                ctx.beginPath();
+                ctx.arc(100 + (offset % 100), 112 + Math.sin(offset / 10) * 10, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(95 + (offset % 100), 120 + Math.sin(offset / 10) * 10, 10, 20);
+                
+                // Overlay CCTV scanline
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.05)';
+                let scanlineY = (offset * 1.5) % canvas.height;
+                ctx.fillRect(0, scanlineY, canvas.width, 3);
+                
+                // Draw Timestamp clock
+                ctx.fillStyle = '#10b981';
+                ctx.font = '10px Courier New';
+                const now = new Date();
+                ctx.fillText(`REC ${now.toLocaleDateString()} ${now.toLocaleTimeString()}`, 10, canvas.height - 15);
+                ctx.fillText(`CAM FPS: 30.00 / LAT: 45ms`, 10, canvas.height - 30);
+                
+                offset += 0.5;
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+        
+        startCCTV('cam1', 'Entrance IN');
+        startCCTV('cam2', 'Service Gate');
+    </script>
+</body>
+</html>

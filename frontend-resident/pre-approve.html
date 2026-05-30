@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Invite Guest</title>
+    <link rel="stylesheet" href="styles/mobile.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .preapprove-content {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .type-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .type-btn {
+            background: var(--bg-alt);
+            border: 1px solid var(--border);
+            padding: 10px 4px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.6875rem;
+            font-weight: 700;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .type-btn.selected {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            border-color: var(--primary);
+        }
+
+        /* Generated Pass styling */
+        .pass-container {
+            background: var(--bg-alt);
+            border: 2px dashed var(--primary);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            animation: fadeIn 250ms ease forwards;
+        }
+        .qr-placeholder {
+            width: 140px;
+            height: 140px;
+            background: white;
+            padding: 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+    <div class="mobile-container">
+        <!-- Header -->
+        <header class="app-header">
+            <a href="index.html" style="color: var(--text);"><i data-lucide="chevron-left"></i></a>
+            <h2 style="font-family: var(--font-heading); font-size: 1.1rem; font-weight: 800;">Pre-Approve Visitor</h2>
+            <div style="width: 24px;"></div>
+        </header>
+
+        <div class="app-content">
+            <div class="preapprove-content" id="formWrapper">
+                <div class="form-group">
+                    <label>Visitor Classification</label>
+                    <div class="type-selector">
+                        <div class="type-btn selected" onclick="selectType(this, 'Guest')"><i data-lucide="user"></i>Guest</div>
+                        <div class="type-btn" onclick="selectType(this, 'Delivery')"><i data-lucide="truck"></i>Delivery</div>
+                        <div class="type-btn" onclick="selectType(this, 'Cab')"><i data-lucide="car"></i>Cab</div>
+                        <div class="type-btn" onclick="selectType(this, 'Service')"><i data-lucide="wrench"></i>Service</div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Visitor Full Name</label>
+                    <input type="text" class="input-mobile" id="guestName" placeholder="e.g. Rahul Sharma">
+                </div>
+
+                <div class="form-group">
+                    <label>Contact Phone (Optional)</label>
+                    <input type="tel" class="input-mobile" id="guestPhone" placeholder="e.g. +91 99000 88000">
+                </div>
+
+                <div class="form-group" id="vehicleGroup">
+                    <label>Vehicle License Plate (Optional)</label>
+                    <input type="text" class="input-mobile" id="guestVehicle" placeholder="e.g. DL 3C XX 1234">
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group">
+                        <label>Arrival Date</label>
+                        <input type="date" class="input-mobile" id="guestDate" value="2026-05-22">
+                    </div>
+                    <div class="form-group">
+                        <label>ETA Time</label>
+                        <input type="time" class="input-mobile" id="guestTime" value="19:00">
+                    </div>
+                </div>
+
+                <button class="btn-mobile" style="margin-top: 10px;" onclick="generateGatePass()"><i data-lucide="qr-code"></i> Generate Gate Pass</button>
+            </div>
+
+            <!-- Pass Render Display -->
+            <div class="preapprove-content" id="passWrapper" style="display: none;">
+                <div class="pass-container" id="passDetails">
+                    <span class="badge-m badge-m-success" style="font-size: 0.75rem;">ACTIVE INVITATION</span>
+                    
+                    <!-- Beautiful SVG Scannable Mock QR Code -->
+                    <div class="qr-placeholder">
+                        <svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                            <!-- QR Code Corner squares -->
+                            <rect x="0" y="0" width="30" height="30" fill="var(--text)" />
+                            <rect x="5" y="5" width="20" height="20" fill="white" />
+                            <rect x="10" y="10" width="10" height="10" fill="var(--text)" />
+                            
+                            <rect x="90" y="0" width="30" height="30" fill="var(--text)" />
+                            <rect x="95" y="5" width="20" height="20" fill="white" />
+                            <rect x="100" y="10" width="10" height="10" fill="var(--text)" />
+                            
+                            <rect x="0" y="90" width="30" height="30" fill="var(--text)" />
+                            <rect x="5" y="95" width="20" height="20" fill="white" />
+                            <rect x="10" y="100" width="10" height="10" fill="var(--text)" />
+                            
+                            <!-- Random simulated data pixels -->
+                            <rect x="40" y="0" width="10" height="10" fill="var(--text)" />
+                            <rect x="60" y="10" width="20" height="10" fill="var(--text)" />
+                            <rect x="50" y="30" width="10" height="20" fill="var(--text)" />
+                            <rect x="80" y="40" width="20" height="10" fill="var(--text)" />
+                            <rect x="20" y="50" width="25" height="15" fill="var(--text)" />
+                            <rect x="70" y="70" width="15" height="20" fill="var(--text)" />
+                            <rect x="90" y="90" width="10" height="15" fill="var(--text)" />
+                            <rect x="45" y="85" width="20" height="15" fill="var(--text)" />
+                        </svg>
+                    </div>
+
+                    <div style="text-align: center;">
+                        <h3 style="font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800;" id="passName">Rahul Sharma</h3>
+                        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Flat T7-1204 • Marvel Towers</p>
+                    </div>
+
+                    <div style="width: 100%; border-top: 1px dashed var(--border); padding-top: 12px; font-size: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="color: var(--text-muted);">Pass Token:</span>
+                            <b id="passToken">ERP-7AD92</b>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="color: var(--text-muted);">Classification:</span>
+                            <b id="passType">Guest</b>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                            <span style="color: var(--text-muted);">ETA Window:</span>
+                            <b id="passEta">22 May, 07:00 PM</b>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: var(--text-muted);">Vehicle Allowed:</span>
+                            <b id="passVehicle">DL 3C XX 1234</b>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
+                    <button class="btn-mobile" onclick="sharePass()"><i data-lucide="share-2"></i> Share Invitation Pass</button>
+                    <button class="btn-mobile" style="background: var(--bg-alt); color: var(--text-muted); border: 1px solid var(--border);" onclick="resetForm()">Create Another Pass</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Tab Bar -->
+        <nav class="bottom-nav">
+            <a href="index.html" class="nav-item"><i data-lucide="home"></i> Home</a>
+            <a href="amenities.html" class="nav-item"><i data-lucide="calendar"></i> Booking</a>
+            <a href="helpdesk.html" class="nav-item"><i data-lucide="wrench"></i> Helpdesk</a>
+            <a href="payments.html" class="nav-item"><i data-lucide="credit-card"></i> Pay</a>
+        </nav>
+    </div>
+
+    <script>
+        // Check local storage for persistent theme
+        if (localStorage.getItem("theme-dark") === "true") {
+            document.querySelector('.mobile-container').classList.add('dark-theme');
+        }
+
+        lucide.createIcons();
+
+        let selectedClassification = "Guest";
+
+        // Select classification button toggling
+        function selectType(btn, classification) {
+            document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedClassification = classification;
+            
+            // Toggle vehicle input label helper based on type
+            const vehicleInput = document.getElementById('guestVehicle');
+            if(classification === 'Delivery') {
+                vehicleInput.placeholder = "e.g. Not applicable / delivery bikes";
+            } else if(classification === 'Cab') {
+                vehicleInput.placeholder = "e.g. MH 12 AZ 9999";
+            } else {
+                vehicleInput.placeholder = "e.g. DL 3C XX 1234";
+            }
+        }
+
+        // Generate Guest pass details
+        function generateGatePass() {
+            const name = document.getElementById('guestName').value;
+            const phone = document.getElementById('guestPhone').value;
+            const vehicle = document.getElementById('guestVehicle').value || "None";
+            const date = document.getElementById('guestDate').value;
+            const time = document.getElementById('guestTime').value;
+            
+            if(!name) {
+                alert("Please specify guest name.");
+                return;
+            }
+            
+            // Mock generate pass token
+            const randToken = `ERP-QR-${Math.floor(10000 + Math.random() * 90000)}`;
+            
+            document.getElementById('passName').innerText = name;
+            document.getElementById('passToken').innerText = randToken;
+            document.getElementById('passType').innerText = selectedClassification;
+            document.getElementById('passVehicle').innerText = vehicle;
+            
+            // Format Date ETA
+            const d = new Date(date);
+            const dateStr = d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+            document.getElementById('passEta').innerText = `${dateStr}, ${time}`;
+            
+            // Show PassWrapper, Hide FormWrapper
+            document.getElementById('formWrapper').style.display = 'none';
+            document.getElementById('passWrapper').style.display = 'flex';
+            document.getElementById('passDetails').style.display = 'flex';
+        }
+
+        function resetForm() {
+            document.getElementById('guestName').value = "";
+            document.getElementById('guestPhone').value = "";
+            document.getElementById('guestVehicle').value = "";
+            
+            document.getElementById('formWrapper').style.display = 'flex';
+            document.getElementById('passWrapper').style.display = 'none';
+            document.getElementById('passDetails').style.display = 'none';
+        }
+
+        // Share pass mock
+        function sharePass() {
+            const token = document.getElementById('passToken').innerText;
+            const name = document.getElementById('passName').innerText;
+            const msg = `Hi! Here is your gate access pass for Marvel Towers. Token: ${token}. Present this QR at the Main Gate IN for immediate entry.`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Gate Pass Invitation',
+                    text: msg,
+                }).catch(err => {
+                    console.log(err);
+                });
+            } else {
+                navigator.clipboard.writeText(msg);
+                alert("Pass invitation details copied to clipboard! Share it via WhatsApp or SMS.");
+            }
+        }
+    </script>
+</body>
+</html>

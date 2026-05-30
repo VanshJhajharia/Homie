@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Pay Dues</title>
+    <link rel="stylesheet" href="styles/mobile.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .payment-content {
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        /* Payment specific UI components */
+        .invoice-card {
+            background: var(--bg-alt);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px dashed var(--border);
+            padding-bottom: 12px;
+        }
+
+        .invoice-line {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+
+        .invoice-line.total {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text);
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+            margin-top: 4px;
+        }
+
+        /* Payment Methods Grid */
+        .methods-title {
+            font-size: 0.8125rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        .method-btn {
+            background: var(--bg-alt);
+            border: 1px solid var(--border);
+            padding: 16px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            font-size: 0.875rem;
+            text-align: left;
+            width: 100%;
+        }
+
+        .method-btn:active {
+            transform: scale(0.98);
+            border-color: var(--primary);
+        }
+
+        .method-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* UPI App Grid */
+        .upi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        .upi-app {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 0.6875rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .upi-logo {
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            background: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        .upi-logo img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+        }
+
+        .upi-app:active .upi-logo {
+            transform: scale(0.9);
+            border-color: var(--primary);
+        }
+
+        /* Processing overlay inside mobile-container */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg);
+            z-index: 500;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 32px;
+            text-align: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(1.02); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Spinner */
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid var(--primary-light);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 24px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* UPI PIN Dialog drawer */
+        .bottom-drawer {
+            position: absolute;
+            bottom: -320px;
+            left: 0;
+            right: 0;
+            background: var(--bg-alt);
+            border-top: 1px solid var(--border);
+            border-top-left-radius: var(--radius-lg);
+            border-top-right-radius: var(--radius-lg);
+            padding: 24px;
+            z-index: 600;
+            box-shadow: 0 -10px 25px rgba(0,0,0,0.1);
+            transition: bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .bottom-drawer.active {
+            bottom: 0;
+        }
+
+        .drawer-backdrop {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 550;
+            display: none;
+        }
+
+        .pin-dots {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin: 12px 0;
+        }
+
+        .pin-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid var(--text-muted);
+            transition: all 0.1s;
+        }
+
+        .pin-dot.filled {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* Keyboard */
+        .num-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            text-align: center;
+        }
+
+        .num-key {
+            padding: 12px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+            border-radius: var(--radius-sm);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            transition: background 0.1s;
+        }
+
+        .num-key:active {
+            background: var(--primary-light);
+        }
+
+        /* Success & Failure Animations */
+        .status-icon-box {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .status-icon-box.success {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .status-icon-box.error {
+            background: var(--error-bg);
+            color: var(--error);
+        }
+
+        /* QR Scanner simulation */
+        .scanner-view {
+            width: 100%;
+            height: 220px;
+            background: #111;
+            border-radius: var(--radius-md);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--border);
+        }
+
+        .scanner-laser {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--error);
+            box-shadow: 0 0 8px var(--error);
+            animation: scanLaser 2s linear infinite;
+        }
+
+        @keyframes scanLaser {
+            0% { top: 0%; }
+            50% { top: 100%; }
+            100% { top: 0%; }
+        }
+
+        .scanner-corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 3px solid var(--primary);
+        }
+        .sc-tl { top: 20px; left: 20px; border-right: none; border-bottom: none; }
+        .sc-tr { top: 20px; right: 20px; border-left: none; border-bottom: none; }
+        .sc-bl { bottom: 20px; left: 20px; border-right: none; border-top: none; }
+        .sc-br { bottom: 20px; right: 20px; border-left: none; border-top: none; }
+
+        .receipt-card {
+            width: 100%;
+            background: var(--bg-alt);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            text-align: left;
+            font-size: 0.75rem;
+            margin-top: 12px;
+        }
+
+        /* Confetti mock container */
+        .confetti-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 501;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: var(--primary);
+            opacity: 0.8;
+            border-radius: 50%;
+            animation: confettiFall 2.5s ease-out infinite;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(600px) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="mobile-container" id="mobileContainer">
+        <!-- Header -->
+        <header class="app-header">
+            <a href="index.html" style="color: var(--text);" id="headerBackBtn"><i data-lucide="chevron-left"></i></a>
+            <h2 style="font-family: var(--font-heading); font-size: 1.1rem; font-weight: 800;" id="pageTitle">Maintenance Dues</h2>
+            <div style="width: 24px;"></div>
+        </header>
+
+        <!-- Main payment area -->
+        <div class="app-content" id="mainPaymentArea">
+            <div class="payment-content" id="billingState">
+                <!-- Outstanding card summary -->
+                <div class="invoice-card">
+                    <div class="invoice-header">
+                        <div>
+                            <h3 style="font-family: var(--font-heading); font-size: 1rem; font-weight: 800;">Marvel Towers HOA</h3>
+                            <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 2px;">INV-2026-0504 • May 2026</p>
+                        </div>
+                        <span class="badge-m badge-m-warning" id="billingStatusBadge">UNPAID</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <div class="invoice-line">
+                            <span>Sinking Fund Contribution</span>
+                            <b>₹2,200</b>
+                        </div>
+                        <div class="invoice-line">
+                            <span>Security & Guard Patrol SLA</span>
+                            <b>₹1,200</b>
+                        </div>
+                        <div class="invoice-line">
+                            <span>Diesel Generator & Lift Backup</span>
+                            <b>₹1,000</b>
+                        </div>
+                        <div class="invoice-line">
+                            <span>Water Supply & Sewage Levy</span>
+                            <b>₹1,000</b>
+                        </div>
+                        <div class="invoice-line total">
+                            <span>Total Outstanding</span>
+                            <b style="color: var(--primary-dark);" id="billTotalVal">₹5,400</b>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- UPI Apps quick grid -->
+                <h3 class="methods-title">Instant UPI Payments</h3>
+                <div class="upi-grid">
+                    <div class="upi-app" onclick="startUPIPayment('Google Pay')">
+                        <div class="upi-logo">
+                            <!-- We generate a mockup using text/icons as local assets aren't guaranteed -->
+                            <i data-lucide="smartphone" style="color: #4285F4; width: 22px;"></i>
+                        </div>
+                        <span>GPay</span>
+                    </div>
+                    <div class="upi-app" onclick="startUPIPayment('PhonePe')">
+                        <div class="upi-logo">
+                            <i data-lucide="wallet" style="color: #5f259f; width: 22px;"></i>
+                        </div>
+                        <span>PhonePe</span>
+                    </div>
+                    <div class="upi-app" onclick="startUPIPayment('Paytm')">
+                        <div class="upi-logo">
+                            <i data-lucide="credit-card" style="color: #00baf2; width: 22px;"></i>
+                        </div>
+                        <span>Paytm</span>
+                    </div>
+                    <div class="upi-app" onclick="startUPIPayment('BHIM')">
+                        <div class="upi-logo">
+                            <i data-lucide="shield-check" style="color: #e27d18; width: 22px;"></i>
+                        </div>
+                        <span>BHIM</span>
+                    </div>
+                </div>
+
+                <h3 class="methods-title">Alternative Methods</h3>
+                
+                <button class="method-btn" onclick="startScanner()">
+                    <div class="method-icon"><i data-lucide="qr-code"></i></div>
+                    <div style="flex: 1;">
+                        <div style="font-weight: 700;">Scan Guard POS QR Code</div>
+                        <span style="font-size: 0.7rem; color: var(--text-muted);">Scan terminal screen at society office</span>
+                    </div>
+                    <i data-lucide="chevron-right" style="color: var(--text-muted); width: 16px;"></i>
+                </button>
+
+                <button class="method-btn" onclick="startNetbanking()">
+                    <div class="method-icon"><i data-lucide="landmark"></i></div>
+                    <div style="flex: 1;">
+                        <div style="font-weight: 700;">Net Banking / Credit Card</div>
+                        <span style="font-size: 0.7rem; color: var(--text-muted);">Standard payment gateways (Razorpay)</span>
+                    </div>
+                    <i data-lucide="chevron-right" style="color: var(--text-muted); width: 16px;"></i>
+                </button>
+            </div>
+
+            <!-- QR Scanner Interface (Hidden initially) -->
+            <div class="payment-content" id="scannerState" style="display: none;">
+                <p style="font-size: 0.8125rem; color: var(--text-muted); text-align: center; margin-bottom: 8px;">
+                    Align the Security Desk QR code within the frame to fetch localized invoice details.
+                </p>
+                <div class="scanner-view">
+                    <div class="scanner-laser"></div>
+                    <div class="scanner-corner sc-tl"></div>
+                    <div class="scanner-corner sc-tr"></div>
+                    <div class="scanner-corner sc-bl"></div>
+                    <div class="scanner-corner sc-br"></div>
+                    
+                    <svg width="60" height="60" viewBox="0 0 120 120" style="opacity: 0.35;" fill="white">
+                        <rect x="0" y="0" width="30" height="30" />
+                        <rect x="90" y="0" width="30" height="30" />
+                        <rect x="0" y="90" width="30" height="30" />
+                        <rect x="40" y="40" width="40" height="40" />
+                    </svg>
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: 8px;">
+                    <button class="btn-mobile" style="flex: 1; background: var(--bg-alt); color: var(--text-muted); border: 1px solid var(--border);" onclick="cancelScanner()">Cancel</button>
+                    <button class="btn-mobile" style="flex: 2;" onclick="simulateQRScanSuccess()">Simulate QR Scan</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Backdrop for bottom sheet drawer -->
+        <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeUPIDrawer()"></div>
+
+        <!-- UPI PIN Sheet Drawer -->
+        <div class="bottom-drawer" id="upiDrawer">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h4 style="font-size: 0.9375rem; font-family: var(--font-heading); font-weight: 800;" id="drawerAppName">Google Pay</h4>
+                    <p style="font-size: 0.7rem; color: var(--text-muted);">Paying: Marvel Towers HOA • ₹5,400</p>
+                </div>
+                <i data-lucide="shield-check" style="color: var(--success); width: 24px; height: 24px;"></i>
+            </div>
+            
+            <div style="text-align: center;">
+                <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Enter 4-Digit UPI PIN</p>
+                <div class="pin-dots">
+                    <div class="pin-dot" id="dot-1"></div>
+                    <div class="pin-dot" id="dot-2"></div>
+                    <div class="pin-dot" id="dot-3"></div>
+                    <div class="pin-dot" id="dot-4"></div>
+                </div>
+            </div>
+
+            <!-- Number keypad for PIN entry -->
+            <div class="num-pad">
+                <div class="num-key" onclick="pressPinKey(1)">1</div>
+                <div class="num-key" onclick="pressPinKey(2)">2</div>
+                <div class="num-key" onclick="pressPinKey(3)">3</div>
+                <div class="num-key" onclick="pressPinKey(4)">4</div>
+                <div class="num-key" onclick="pressPinKey(5)">5</div>
+                <div class="num-key" onclick="pressPinKey(6)">6</div>
+                <div class="num-key" onclick="pressPinKey(7)">7</div>
+                <div class="num-key" onclick="pressPinKey(8)">8</div>
+                <div class="num-key" onclick="pressPinKey(9)">9</div>
+                <div class="num-key" style="background: none; border: none; font-size: 0.8125rem; display: flex; align-items: center; justify-content: center; color: var(--error);" onclick="clearPin()">Clear</div>
+                <div class="num-key" onclick="pressPinKey(0)">0</div>
+                <div class="num-key" style="background: var(--success-bg); border-color: var(--success-bg); color: var(--success-text); display: flex; align-items: center; justify-content: center;" onclick="submitPin()"><i data-lucide="check"></i></div>
+            </div>
+        </div>
+
+        <!-- Processing Screen Overlay -->
+        <div class="overlay-screen" id="processingScreen">
+            <div class="spinner"></div>
+            <h3 style="font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800;" id="processingTitle">Securely connecting...</h3>
+            <p style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 8px;" id="processingMsg">Do not hit Back or lock your screen.</p>
+        </div>
+
+        <!-- Failure Screen Overlay -->
+        <div class="overlay-screen" id="failureScreen">
+            <div class="status-icon-box error">
+                <i data-lucide="alert-triangle" style="width: 38px; height: 38px;"></i>
+            </div>
+            <h3 style="font-family: var(--font-heading); font-size: 1.25rem; font-weight: 900;">Transaction Failed</h3>
+            <p style="font-size: 0.8125rem; color: var(--text-muted); margin-top: 8px; margin-bottom: 24px;" id="failureReason">
+                NPCI Bank servers did not respond in time (Error: U19). Your funds were not debited.
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+                <button class="btn-mobile" onclick="retryPayment()">Retry Payment</button>
+                <button class="btn-mobile" style="background: var(--bg-alt); color: var(--text-muted); border: 1px solid var(--border);" onclick="backToBilling()">Choose Another Method</button>
+            </div>
+        </div>
+
+        <!-- Success Screen Overlay -->
+        <div class="overlay-screen" id="successScreen">
+            <div class="confetti-container" id="confettiBox"></div>
+            <div class="status-icon-box success">
+                <i data-lucide="check-circle-2" style="width: 38px; height: 38px;"></i>
+            </div>
+            <h3 style="font-family: var(--font-heading); font-size: 1.25rem; font-weight: 900;">Dues Paid Successfully</h3>
+            <p style="font-size: 0.8125rem; color: var(--success-text); margin-top: 4px; font-weight: 700;">HOA Ledger Cleared</p>
+            
+            <div class="receipt-card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted);">Transaction ID:</span>
+                    <b>TXN9823412093ER</b>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted);">Payment Method:</span>
+                    <b id="receiptMethod">Google Pay (UPI)</b>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted);">Paid Amount:</span>
+                    <b>₹5,400.00</b>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                    <span style="color: var(--text-muted);">Ref No:</span>
+                    <b>NPCI-RRN-614088921</b>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-muted);">Timestamp:</span>
+                    <b id="receiptTime">22 May 2026, 06:45 PM</b>
+                </div>
+            </div>
+            
+            <button class="btn-mobile" style="margin-top: 24px;" onclick="returnToHome()">Back to Home</button>
+        </div>
+
+        <!-- Bottom Tab Bar -->
+        <nav class="bottom-nav">
+            <a href="index.html" class="nav-item"><i data-lucide="home"></i> Home</a>
+            <a href="amenities.html" class="nav-item"><i data-lucide="calendar"></i> Booking</a>
+            <a href="helpdesk.html" class="nav-item"><i data-lucide="wrench"></i> Helpdesk</a>
+            <a href="payments.html" class="nav-item active"><i data-lucide="credit-card"></i> Pay</a>
+        </nav>
+    </div>
+
+    <script>
+        // Check local storage for persistent theme
+        if (localStorage.getItem("theme-dark") === "true" || document.getElementById('mobileContainer').classList.contains('dark-theme')) {
+            document.getElementById('mobileContainer').classList.add('dark-theme');
+        }
+
+        lucide.createIcons();
+
+        // Check if already paid
+        if (localStorage.getItem("maintenancePaid") === "true") {
+            setAlreadyPaidUI();
+        }
+
+        let selectedApp = "UPI App";
+        let enteredPin = "";
+        let attemptCount = 0; // For retry demo
+
+        function setAlreadyPaidUI() {
+            document.getElementById('billingStatusBadge').innerText = "PAID";
+            document.getElementById('billingStatusBadge').className = "badge-m badge-m-success";
+            document.getElementById('billTotalVal').innerText = "₹0";
+            document.getElementById('billTotalVal').style.color = "var(--success)";
+            
+            // Disable or alter alternative methods click
+            document.querySelectorAll('.upi-app, .method-btn').forEach(btn => {
+                btn.style.opacity = '0.5';
+                btn.style.pointerEvents = 'none';
+            });
+            const textEl = document.createElement('p');
+            textEl.style.cssText = "text-align: center; color: var(--success); font-weight: 700; font-size: 0.875rem; margin-top: 16px;";
+            textEl.innerText = "All dues for May 2026 are fully cleared.";
+            document.getElementById('billingState').appendChild(textEl);
+        }
+
+        // UPI deep-linking simulator
+        function startUPIPayment(appName) {
+            selectedApp = appName;
+            document.getElementById('drawerAppName').innerText = appName;
+            
+            // Show connecting overlay
+            showProcessingScreen(`Connecting to ${appName}...`, "Establishing secure handshakes with banking partners...");
+            
+            setTimeout(() => {
+                hideProcessingScreen();
+                // Open PIN dialog drawer
+                document.getElementById('drawerBackdrop').style.display = 'block';
+                document.getElementById('upiDrawer').classList.add('active');
+                enteredPin = "";
+                updatePinDots();
+            }, 1800);
+        }
+
+        function closeUPIDrawer() {
+            document.getElementById('drawerBackdrop').style.display = 'none';
+            document.getElementById('upiDrawer').classList.remove('active');
+        }
+
+        function pressPinKey(num) {
+            if (enteredPin.length < 4) {
+                enteredPin += num;
+                updatePinDots();
+            }
+        }
+
+        function clearPin() {
+            enteredPin = "";
+            updatePinDots();
+        }
+
+        function updatePinDots() {
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                if (enteredPin.length >= i) {
+                    dot.classList.add('filled');
+                } else {
+                    dot.classList.remove('filled');
+                }
+            }
+        }
+
+        function submitPin() {
+            if (enteredPin.length < 4) {
+                alert("Please enter a valid 4-digit PIN.");
+                return;
+            }
+            
+            closeUPIDrawer();
+            
+            showProcessingScreen("Authorizing Transaction...", "Verifying UPI PIN against NPCI gateway...");
+            
+            setTimeout(() => {
+                hideProcessingScreen();
+                attemptCount++;
+                
+                // Emulate a failure on the 1st attempt to show retry state, succeed on subsequent attempts
+                if (attemptCount === 1) {
+                    showFailureScreen("NPCI Timeout Error (U19): Bank server busy. Funds not debited. Please try again.");
+                } else {
+                    showSuccessScreen();
+                }
+            }, 2500);
+        }
+
+        // Show Processing Screen Helpers
+        function showProcessingScreen(title, msg) {
+            document.getElementById('processingScreen').style.display = 'flex';
+            document.getElementById('processingTitle').innerText = title;
+            document.getElementById('processingMsg').innerText = msg;
+        }
+
+        function hideProcessingScreen() {
+            document.getElementById('processingScreen').style.display = 'none';
+        }
+
+        // Show Failure Screen Helpers
+        function showFailureScreen(reason) {
+            document.getElementById('failureScreen').style.display = 'flex';
+            document.getElementById('failureReason').innerText = reason;
+            document.getElementById('headerBackBtn').style.pointerEvents = 'none'; // Lock navigation
+        }
+
+        function backToBilling() {
+            document.getElementById('failureScreen').style.display = 'none';
+            document.getElementById('headerBackBtn').style.pointerEvents = 'auto';
+        }
+
+        function retryPayment() {
+            document.getElementById('failureScreen').style.display = 'none';
+            // Start the payment flow again for the same selected app
+            startUPIPayment(selectedApp);
+        }
+
+        // Show Success Screen Helpers
+        function showSuccessScreen() {
+            // Set payment status in localStorage
+            localStorage.setItem("maintenancePaid", "true");
+            
+            document.getElementById('successScreen').style.display = 'flex';
+            document.getElementById('receiptMethod').innerText = `${selectedApp} (UPI)`;
+            
+            // Dynamic Time
+            const now = new Date();
+            const timeStr = now.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) + ", " + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('receiptTime').innerText = timeStr;
+            
+            document.getElementById('headerBackBtn').style.pointerEvents = 'none'; // Lock navigation
+            
+            // Trigger Confetti pieces
+            generateConfetti();
+        }
+
+        function generateConfetti() {
+            const container = document.getElementById('confettiBox');
+            container.innerHTML = "";
+            const colors = ['#6366f1', '#10b981', '#f59e0b', '#f43f5e', '#a855f7'];
+            for (let i = 0; i < 40; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + '%';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = Math.random() * 1.5 + 's';
+                piece.style.width = (Math.random() * 6 + 6) + 'px';
+                piece.style.height = piece.style.width;
+                container.appendChild(piece);
+            }
+        }
+
+        function returnToHome() {
+            location.href = "index.html";
+        }
+
+        // Scanner flows
+        function startScanner() {
+            document.getElementById('billingState').style.display = 'none';
+            document.getElementById('scannerState').style.display = 'flex';
+            document.getElementById('pageTitle').innerText = "Scan POS QR";
+        }
+
+        function cancelScanner() {
+            document.getElementById('billingState').style.display = 'flex';
+            document.getElementById('scannerState').style.display = 'none';
+            document.getElementById('pageTitle').innerText = "Maintenance Dues";
+        }
+
+        function simulateQRScanSuccess() {
+            showProcessingScreen("Fetching POS Invoice...", "Reading terminal transaction data...");
+            setTimeout(() => {
+                hideProcessingScreen();
+                // Treat this as an instant authorization, redirecting straight to UPI select or direct authorization
+                startUPIPayment("Guard Terminal UPI");
+            }, 1500);
+        }
+
+        // Netbanking mockup
+        function startNetbanking() {
+            showProcessingScreen("Loading Razorpay Redirect...", "Routing payment via secured netbanking gateway...");
+            setTimeout(() => {
+                hideProcessingScreen();
+                // Direct payment authorization mockup
+                showProcessingScreen("Authorizing Netbanking...", "Processing funds routing from Bank...");
+                setTimeout(() => {
+                    hideProcessingScreen();
+                    selectedApp = "Net Banking / Card";
+                    showSuccessScreen();
+                }, 2000);
+            }, 1800);
+        }
+    </script>
+</body>
+</html>

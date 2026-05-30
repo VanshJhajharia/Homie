@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Admin Command Center</title>
+    <link rel="stylesheet" href="styles/tokens.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Specific page overrides/styles */
+        .dashboard-layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 1024px) {
+            .dashboard-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+        .trend-up { color: var(--success); font-weight: 600; font-size: 0.8125rem; }
+        .trend-down { color: var(--error); font-weight: 600; font-size: 0.8125rem; }
+        
+        /* Activity Widget */
+        .activity-widget {
+            max-height: 480px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding-right: 4px;
+        }
+        .activity-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            transition: all var(--transition-fast);
+        }
+        .activity-card:hover {
+            border-color: var(--primary-600);
+            transform: translateX(2px);
+        }
+        .activity-icon {
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .activity-details {
+            flex: 1;
+        }
+        .activity-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        
+        /* Quick Actions Grid */
+        .actions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        /* Modal Overlay */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 200ms ease;
+        }
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            width: 90%;
+            max-width: 500px;
+            padding: 28px;
+            box-shadow: var(--shadow-lg);
+        }
+        
+        /* Header profile styling */
+        .profile-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .avatar-circle {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: var(--primary-100);
+            color: var(--primary-600);
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+    <div class="layout" id="mainLayout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo-text">ResidentERP</div>
+                <button class="btn btn-secondary" style="padding: 6px;" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+            </div>
+            
+            <nav class="nav-group">
+                <a href="index.html" class="nav-item active"><i data-lucide="layout-dashboard"></i> <span>Dashboard</span></a>
+                <a href="financials.html" class="nav-item"><i data-lucide="wallet"></i> <span>Financials</span></a>
+                <a href="soc.html" class="nav-item"><i data-lucide="shield"></i> <span>Security SOC</span></a>
+                <a href="complaints.html" class="nav-item"><i data-lucide="message-square"></i> <span>Helpdesk</span></a>
+                <a href="#" class="nav-item" onclick="alert('Tower & Unit Management requires enterprise setup.')"><i data-lucide="home"></i> <span>Towers & Units</span></a>
+                <a href="#" class="nav-item" onclick="alert('System configuration and setup settings.')"><i data-lucide="settings"></i> <span>Settings</span></a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary" style="width: 100%;" onclick="toggleTheme()">
+                    <i data-lucide="sun" id="themeIcon"></i> <span id="themeText">Light Mode</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Utility Bar -->
+            <header class="top-bar">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <div style="font-weight: 700; font-family: var(--font-heading); font-size: 1.15rem;">Marvel Towers Cockpit</div>
+                    <select class="input-premium" style="width: 180px; padding: 6px 12px;" onchange="changeWorkspace(this.value)">
+                        <option value="marvel">Marvel Towers</option>
+                        <option value="titan">Titan Condos</option>
+                        <option value="olympus">Olympus Villas</option>
+                    </select>
+                </div>
+                
+                <div class="profile-container">
+                    <div class="avatar-circle">AD</div>
+                    <div style="text-align: left; line-height: 1.2;">
+                        <div style="font-weight: 600; font-size: 0.875rem;">Admin Operator</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">Super Admin</div>
+                    </div>
+                    <button class="btn btn-primary" style="padding: 8px 14px;" onclick="openNoticeModal()"><i data-lucide="megaphone"></i> Notice</button>
+                </div>
+            </header>
+
+            <!-- Dashboard Analytics -->
+            <section class="page-container animate-fade">
+                <!-- Mini Stats Widgets -->
+                <div class="stats-grid">
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 600;">MAY BILLING</span>
+                            <i data-lucide="trending-up" class="trend-up" style="width: 18px;"></i>
+                        </div>
+                        <h2 style="font-size: 1.625rem; color: var(--text-main);">₹15,40,200</h2>
+                        <div style="font-size: 0.75rem; margin-top: 6px; color: var(--text-muted);">450 active units billed</div>
+                    </div>
+
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 600;">COLLECTED DUES</span>
+                            <span class="trend-up">80.8%</span>
+                        </div>
+                        <h2 style="font-size: 1.625rem; color: var(--success);">₹12,45,000</h2>
+                        <div style="font-size: 0.75rem; margin-top: 6px; color: var(--text-muted);">₹2,95,200 outstanding</div>
+                    </div>
+
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 600;">COMPLAINTS LIFE</span>
+                            <span class="trend-down">2 Escalated</span>
+                        </div>
+                        <h2 style="font-size: 1.625rem; color: var(--error);">8 Open</h2>
+                        <div style="font-size: 0.75rem; margin-top: 6px; color: var(--text-muted);">Average SLA resolution 4.2h</div>
+                    </div>
+
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 600;">VISITORS IN GATE</span>
+                            <span class="badge badge-success" style="padding: 2px 6px;">Live</span>
+                        </div>
+                        <h2 style="font-size: 1.625rem; color: var(--primary-600);" id="liveVisitorCount">24</h2>
+                        <div style="font-size: 0.75rem; margin-top: 6px; color: var(--text-muted);">4 waiting for resident OTP</div>
+                    </div>
+                </div>
+
+                <!-- Main Layout Row -->
+                <div class="dashboard-layout">
+                    <!-- Chart Panel -->
+                    <div class="card">
+                        <div class="card-title">
+                            <span>Financial Reconciliation Analytics</span>
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">Last 6 Months</span>
+                        </div>
+                        <div style="height: 380px; position: relative; width: 100%;">
+                            <canvas id="collectionChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Live Feed & Action Console -->
+                    <div style="display: flex; flex-direction: column; gap: 24px;">
+                        <div class="card">
+                            <div class="card-title">
+                                <span>Quick Operations</span>
+                            </div>
+                            <div class="actions-grid">
+                                <a href="soc.html" class="btn btn-secondary" style="height: 54px;"><i data-lucide="shield-alert"></i> SOC Gate</a>
+                                <a href="financials.html" class="btn btn-secondary" style="height: 54px;"><i data-lucide="file-text"></i> Invoices</a>
+                                <button class="btn btn-danger" style="grid-column: span 2; height: 54px;" onclick="triggerLockdown()"><i data-lucide="lock"></i> EMERGENCY LOCKDOWN</button>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">
+                                <span>Real-time System Logs</span>
+                                <span class="pulse-ring" style="width: 10px; height: 10px; background: var(--success); border-radius: 50%;"></span>
+                            </div>
+                            <div class="activity-widget" id="logList">
+                                <!-- Dynamic logs filled by Javascript -->
+                                <div class="activity-card">
+                                    <div class="activity-icon" style="background:#e0f2fe; color:#0284c7;"><i data-lucide="user-check"></i></div>
+                                    <div class="activity-details">
+                                        <div style="font-size:0.875rem;"><b>Gate 1:</b> Swiggy Delivery pre-approved by Flat T7-1204.</div>
+                                        <div class="activity-time">10 seconds ago</div>
+                                    </div>
+                                </div>
+                                <div class="activity-card">
+                                    <div class="activity-icon" style="background:#fee2e2; color:#ef4444;"><i data-lucide="alert-triangle"></i></div>
+                                    <div class="activity-details">
+                                        <div style="font-size:0.875rem;"><b>Security Alert:</b> Gate 2 report tailgating detected.</div>
+                                        <div class="activity-time">5 mins ago</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Notice Broadcast Modal -->
+    <div class="modal" id="noticeModal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 16px; font-family: var(--font-heading); font-size: 1.25rem;">Broadcast Society Announcement</h3>
+            <div class="input-group">
+                <label>Title</label>
+                <input type="text" class="input-premium" id="noticeTitle" placeholder="e.g. Schedule Water Pump Maintenance">
+            </div>
+            <div class="input-group">
+                <label>Details</label>
+                <textarea class="input-premium" id="noticeDesc" rows="4" style="resize: none;" placeholder="Provide details about dates, affected towers, and rules..."></textarea>
+            </div>
+            <div class="input-group">
+                <label>Audience</label>
+                <select class="input-premium" id="noticeScope">
+                    <option value="all">All Towers</option>
+                    <option value="t7">Tower T7 Only</option>
+                    <option value="committee">Management Committee Only</option>
+                </select>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
+                <button class="btn btn-secondary" onclick="closeNoticeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="broadcastNotice()">Broadcast</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // Theme Toggle Logic
+        function toggleTheme() {
+            const body = document.body;
+            body.classList.toggle('dark-theme');
+            const themeIcon = document.getElementById('themeIcon');
+            const themeText = document.getElementById('themeText');
+            
+            if (body.classList.contains('dark-theme')) {
+                themeIcon.setAttribute('data-lucide', 'moon');
+                themeText.innerText = 'Dark Mode';
+            } else {
+                themeIcon.setAttribute('data-lucide', 'sun');
+                themeText.innerText = 'Light Mode';
+            }
+            lucide.createIcons();
+        }
+
+        // Sidebar Collapse Logic
+        function toggleSidebar() {
+            document.getElementById('mainLayout').classList.toggle('sidebar-collapsed');
+        }
+
+        // Workspace selection
+        function changeWorkspace(val) {
+            alert("Switched community administrative workspace to " + val.toUpperCase());
+        }
+
+        // Emergency Lockdown Trigger
+        function triggerLockdown() {
+            const confirmLock = confirm("WARNING: Triggering Emergency Society Lockdown will shut off automatic gate entries and broadcast panic notices. Do you wish to continue?");
+            if (confirmLock) {
+                alert("EMERGENCY PROTOCOL ACTIVATED. ALL GATE ACTUATORS LOCKED DOWN.");
+                // Add to real-time logs
+                addSystemLog("emergency", "Emergency Lockdown Protocol initiated by Operator.", "Just now");
+            }
+        }
+
+        // Notice Modal Logic
+        function openNoticeModal() {
+            document.getElementById('noticeModal').style.display = 'flex';
+        }
+        function closeNoticeModal() {
+            document.getElementById('noticeModal').style.display = 'none';
+        }
+        function broadcastNotice() {
+            const title = document.getElementById('noticeTitle').value;
+            const desc = document.getElementById('noticeDesc').value;
+            if(!title || !desc) {
+                alert("Please fill in notice details.");
+                return;
+            }
+            alert(`Notice: "${title}" broadcasted successfully to all devices.`);
+            addSystemLog("notice", `New announcement: ${title}`, "Just now");
+            closeNoticeModal();
+        }
+
+        // Helper to insert logs
+        function addSystemLog(type, text, time) {
+            const logList = document.getElementById('logList');
+            const card = document.createElement('div');
+            card.className = "activity-card";
+            
+            let iconStr = "info";
+            let colorBg = "#e0f2fe";
+            let colorFg = "#0284c7";
+            
+            if (type === "emergency") {
+                iconStr = "lock";
+                colorBg = "#ffe4e6";
+                colorFg = "#f43f5e";
+            } else if (type === "notice") {
+                iconStr = "megaphone";
+                colorBg = "#fef9c3";
+                colorFg = "#d97706";
+            }
+            
+            card.innerHTML = `
+                <div class="activity-icon" style="background:${colorBg}; color:${colorFg};"><i data-lucide="${iconStr}"></i></div>
+                <div class="activity-details">
+                    <div style="font-size:0.875rem;"><b>System Ops:</b> ${text}</div>
+                    <div class="activity-time">${time}</div>
+                </div>
+            `;
+            logList.insertBefore(card, logList.firstChild);
+            lucide.createIcons();
+        }
+
+        // Random Visitor Count simulation
+        setInterval(() => {
+            const visitorCounter = document.getElementById('liveVisitorCount');
+            let current = parseInt(visitorCounter.innerText);
+            let change = Math.floor(Math.random() * 3) - 1; // -1, 0, 1
+            visitorCounter.innerText = Math.max(10, current + change);
+        }, 12000);
+
+        // ChartJS Initializer
+        const ctx = document.getElementById('collectionChart').getContext('2d');
+        const collectionChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May'],
+                datasets: [{
+                    label: 'Maintenance Billed (₹)',
+                    data: [1420000, 1450000, 1450000, 1510000, 1510000, 1540200],
+                    backgroundColor: 'rgba(99, 102, 241, 0.4)',
+                    borderColor: 'rgb(99, 102, 241)',
+                    borderWidth: 2,
+                    borderRadius: 4
+                }, {
+                    label: 'Reconciled Collections (₹)',
+                    data: [1390000, 1410000, 1380000, 1490000, 1450000, 1245000],
+                    backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                    borderColor: 'rgb(16, 185, 129)',
+                    borderWidth: 2,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            color: '#64748b',
+                            font: {
+                                family: 'Inter'
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#64748b' }
+                    },
+                    y: {
+                        grid: { color: 'rgba(226, 232, 240, 0.15)' },
+                        ticks: { color: '#64748b' }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

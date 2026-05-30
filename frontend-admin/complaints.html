@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResidentERP | Helpdesk Dashboard</title>
+    <link rel="stylesheet" href="styles/tokens.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .kanban-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            align-items: start;
+        }
+        @media (max-width: 1024px) {
+            .kanban-board {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .swimlane {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-height: 500px;
+        }
+        .swimlane-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 12px;
+            margin-bottom: 4px;
+        }
+        .swimlane-title {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        /* Ticket Card */
+        .ticket-card {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+        .ticket-card:hover {
+            border-color: var(--primary-600);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-sm);
+        }
+        .ticket-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* Details Drawer overlay */
+        .drawer {
+            position: fixed;
+            top: 0;
+            right: -420px;
+            width: 400px;
+            height: 100%;
+            background: var(--bg-card);
+            border-left: 1px solid var(--border);
+            box-shadow: var(--shadow-lg);
+            transition: right var(--transition-normal);
+            z-index: 999;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .drawer.active {
+            right: 0;
+        }
+        .drawer-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.4);
+            backdrop-filter: blur(2px);
+            display: none;
+            z-index: 998;
+        }
+        
+        .notes-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            padding: 10px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-main);
+        }
+        .note-bubble {
+            font-size: 0.8rem;
+            padding: 6px 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+    </style>
+</head>
+<body>
+    <div class="layout" id="mainLayout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo-text">ResidentERP</div>
+                <button class="btn btn-secondary" style="padding: 6px;" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+            </div>
+            
+            <nav class="nav-group">
+                <a href="index.html" class="nav-item"><i data-lucide="layout-dashboard"></i> <span>Dashboard</span></a>
+                <a href="financials.html" class="nav-item"><i data-lucide="wallet"></i> <span>Financials</span></a>
+                <a href="soc.html" class="nav-item"><i data-lucide="shield"></i> <span>Security SOC</span></a>
+                <a href="complaints.html" class="nav-item active"><i data-lucide="message-square"></i> <span>Helpdesk</span></a>
+                <a href="#" class="nav-item" onclick="alert('Tower & Unit Management requires enterprise setup.')"><i data-lucide="home"></i> <span>Towers & Units</span></a>
+                <a href="#" class="nav-item" onclick="alert('System configuration and setup settings.')"><i data-lucide="settings"></i> <span>Settings</span></a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary" style="width: 100%;" onclick="toggleTheme()">
+                    <i data-lucide="sun" id="themeIcon"></i> <span id="themeText">Light Mode</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-bar">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <div style="font-weight: 700; font-family: var(--font-heading); font-size: 1.15rem;">Helpdesk Tickets Console</div>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <span style="font-size: 0.875rem; color: var(--text-muted); font-weight: 600;">ESC MODULE SLA METRICS:</span>
+                    <span class="badge badge-error">2 EMERGENCY SLA</span>
+                </div>
+            </header>
+
+            <div class="page-container animate-fade">
+                <!-- Kanban Lanes -->
+                <div class="kanban-board">
+                    <!-- Column 1: Awaiting/Open -->
+                    <div class="swimlane" id="lane-open">
+                        <div class="swimlane-header">
+                            <span class="swimlane-title"><span style="width:8px; height:8px; background:var(--error); border-radius:50%;"></span>Open Tickets</span>
+                            <span class="badge" style="background:var(--border);" id="badge-open">2</span>
+                        </div>
+                        
+                        <div class="ticket-card" id="t-1" onclick="viewTicket('t-1')" data-title="Elevator grinding noise in T7" data-category="Elevator" data-priority="high" data-unit="T7-1204" data-desc="The left elevator is making loud metal grinding sounds between floors 10 and 12." data-sla="2h 15m remaining" data-tech="Unassigned">
+                            <div class="ticket-meta">
+                                <span class="badge badge-error">High</span>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Tower T7-1204</span>
+                            </div>
+                            <b style="font-size: 0.9rem;">Elevator grinding noise in T7</b>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Elevator metal grinding between floors 10 and 12.</p>
+                            <div style="font-size: 0.75rem; font-weight: 700; color: var(--error);" class="sla-timer">SLA: 2h 15m remaining</div>
+                        </div>
+
+                        <div class="ticket-card" id="t-2" onclick="viewTicket('t-2')" data-title="Corridor Light Blinking" data-category="Electrical" data-priority="low" data-unit="T3-402" data-desc="The corridor light bulb outside flat 402 is flickering constantly." data-sla="16h 30m remaining" data-tech="Unassigned">
+                            <div class="ticket-meta">
+                                <span class="badge badge-warning">Low</span>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Tower T3-402</span>
+                            </div>
+                            <b style="font-size: 0.9rem;">Corridor Light Blinking</b>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Bulb is flickering outside flat 402 lobby.</p>
+                            <div style="font-size: 0.75rem; font-weight: 700; color: var(--warning);" class="sla-timer">SLA: 16h 30m remaining</div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: In Progress -->
+                    <div class="swimlane" id="lane-progress">
+                        <div class="swimlane-header">
+                            <span class="swimlane-title"><span style="width:8px; height:8px; background:var(--warning); border-radius:50%;"></span>In Progress</span>
+                            <span class="badge" style="background:var(--border);" id="badge-progress">1</span>
+                        </div>
+
+                        <div class="ticket-card" id="t-3" onclick="viewTicket('t-3')" data-title="Water pipeline leakage" data-category="Plumbing" data-priority="high" data-unit="T1-102" data-desc="Water is dripping from the kitchen ceiling. Heavy leakage." data-sla="35m remaining" data-tech="Plumbing Team - Ramesh">
+                            <div class="ticket-meta">
+                                <span class="badge badge-error">High</span>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Tower T1-102</span>
+                            </div>
+                            <b style="font-size: 0.9rem;">Water pipeline leakage</b>
+                            <div style="font-size: 0.75rem; color: var(--primary-600); font-weight: 600;">Technician: Ramesh (Plumber)</div>
+                            <div style="font-size: 0.75rem; font-weight: 700; color: var(--error);" class="sla-timer">SLA: 35m remaining</div>
+                        </div>
+                    </div>
+
+                    <!-- Column 3: Resolved -->
+                    <div class="swimlane" id="lane-resolved">
+                        <div class="swimlane-header">
+                            <span class="swimlane-title"><span style="width:8px; height:8px; background:var(--success); border-radius:50%;"></span>Resolved</span>
+                            <span class="badge" style="background:var(--border);" id="badge-resolved">1</span>
+                        </div>
+
+                        <div class="ticket-card" id="t-4" onclick="viewTicket('t-4')" data-title="Clubhouse AC not cooling" data-category="HVAC" data-priority="medium" data-unit="Clubhouse" data-desc="Central AC unit in squash room was throwing hot air." data-sla="Resolved" data-tech="HVAC Vendor Inc.">
+                            <div class="ticket-meta">
+                                <span class="badge badge-success">Resolved</span>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">Clubhouse</span>
+                            </div>
+                            <b style="font-size: 0.9rem;">Clubhouse AC not cooling</b>
+                            <div style="font-size: 0.75rem; color: var(--success-text); font-weight: 600;">Vendor: HVAC Inc.</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Audit log: Closed on 21 May</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Ticket Detail Overlay Drawer -->
+    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+    <div class="drawer" id="ticketDrawer">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="badge badge-info" id="drawCategory">Elevator</span>
+            <button class="btn btn-secondary" style="padding: 4px;" onclick="closeDrawer()"><i data-lucide="x"></i></button>
+        </div>
+        
+        <div>
+            <h3 id="drawTitle" style="font-family: var(--font-heading); font-size: 1.2rem; margin-bottom: 8px;">Elevator grinding noise in T7</h3>
+            <span id="drawUnit" style="font-size: 0.8125rem; color: var(--text-muted);">Tower T7-1204</span>
+        </div>
+        
+        <div>
+            <label style="font-size: 0.8125rem; font-weight: 700; color: var(--text-muted);">Description</label>
+            <p id="drawDesc" style="font-size: 0.875rem; margin-top: 4px;">Description text goes here...</p>
+        </div>
+
+        <div class="input-group">
+            <label>Technician Assignment</label>
+            <select class="input-premium" id="drawAssignee" onchange="assignTechnician()">
+                <option value="Unassigned">Unassigned</option>
+                <option value="Plumbing Team - Ramesh">Plumbing Vendor (Ramesh)</option>
+                <option value="Electrical Operator - Vijay">Vijay (Electrician)</option>
+                <option value="Elevator OEM Partner">OTIS Service Team</option>
+            </select>
+        </div>
+
+        <!-- Notes Section -->
+        <div>
+            <label style="font-size: 0.8125rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 8px;">Operator Logs & Timelines</label>
+            <div class="notes-timeline" id="notesTimeline">
+                <div class="note-bubble"><b>System:</b> Ticket raised by resident. SLA clock active (24h target).</div>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+            <input type="text" class="input-premium" id="newNoteInput" style="flex: 1; padding: 6px 12px; font-size: 0.8rem;" placeholder="Add internal log note...">
+            <button class="btn btn-primary" style="padding: 6px 12px;" onclick="addInternalNote()"><i data-lucide="plus"></i> Note</button>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: auto;">
+            <button class="btn btn-secondary" style="flex: 1;" onclick="closeDrawer()">Close</button>
+            <button class="btn btn-success" style="flex: 1;" id="drawResolveBtn" onclick="resolveTicketAction()">Mark Resolved</button>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        let activeTicketId = "";
+
+        // Theme Toggle Logic
+        function toggleTheme() {
+            const body = document.body;
+            body.classList.toggle('dark-theme');
+            const themeIcon = document.getElementById('themeIcon');
+            const themeText = document.getElementById('themeText');
+            
+            if (body.classList.contains('dark-theme')) {
+                themeIcon.setAttribute('data-lucide', 'moon');
+                themeText.innerText = 'Dark Mode';
+            } else {
+                themeIcon.setAttribute('data-lucide', 'sun');
+                themeText.innerText = 'Light Mode';
+            }
+            lucide.createIcons();
+        }
+
+        // Sidebar Collapse Logic
+        function toggleSidebar() {
+            document.getElementById('mainLayout').classList.toggle('sidebar-collapsed');
+        }
+
+        // Drawer Operations
+        function viewTicket(id) {
+            activeTicketId = id;
+            const card = document.getElementById(id);
+            
+            const title = card.getAttribute('data-title');
+            const category = card.getAttribute('data-category');
+            const unit = card.getAttribute('data-unit');
+            const desc = card.getAttribute('data-desc');
+            const tech = card.getAttribute('data-tech');
+            const status = card.parentNode.id; // 'lane-open', 'lane-progress', 'lane-resolved'
+            
+            document.getElementById('drawTitle').innerText = title;
+            document.getElementById('drawCategory').innerText = category;
+            document.getElementById('drawUnit').innerText = `Destination: ${unit}`;
+            document.getElementById('drawDesc').innerText = desc;
+            document.getElementById('drawAssignee').value = tech;
+            
+            // Build default notes timeline
+            const timeline = document.getElementById('notesTimeline');
+            timeline.innerHTML = `
+                <div class="note-bubble"><b>System:</b> Ticket raised by flat ${unit}. SLA timer active.</div>
+            `;
+            if (tech !== "Unassigned") {
+                timeline.innerHTML += `
+                    <div class="note-bubble"><b>Operator:</b> Dispatched ticket to technician "${tech}".</div>
+                `;
+            }
+            if (status === 'lane-resolved') {
+                timeline.innerHTML += `
+                    <div class="note-bubble"><b>Technician:</b> Replaced faulty parts and marked resolved.</div>
+                `;
+                document.getElementById('drawResolveBtn').style.display = 'none';
+            } else {
+                document.getElementById('drawResolveBtn').style.display = 'flex';
+            }
+
+            document.getElementById('drawerOverlay').style.display = 'block';
+            document.getElementById('ticketDrawer').classList.add('active');
+        }
+
+        function closeDrawer() {
+            document.getElementById('drawerOverlay').style.display = 'none';
+            document.getElementById('ticketDrawer').classList.remove('active');
+        }
+
+        // Assign Technician Action
+        function assignTechnician() {
+            const val = document.getElementById('drawAssignee').value;
+            const card = document.getElementById(activeTicketId);
+            
+            card.setAttribute('data-tech', val);
+            
+            const p = card.querySelector('p');
+            // Remove previous technician labels if any
+            const techLabel = card.querySelector('.tech-label');
+            if (techLabel) card.removeChild(techLabel);
+            
+            if (val !== "Unassigned") {
+                // Move card to In Progress swimlane
+                const laneProgress = document.getElementById('lane-progress');
+                laneProgress.appendChild(card);
+                
+                const label = document.createElement('div');
+                label.className = 'tech-label';
+                label.style.fontSize = '0.75rem';
+                label.style.color = 'var(--primary-600)';
+                label.style.fontWeight = '600';
+                label.innerText = `Technician: ${val}`;
+                card.appendChild(label);
+                
+                // Add note to timeline
+                const timeline = document.getElementById('notesTimeline');
+                const note = document.createElement('div');
+                note.className = 'note-bubble';
+                note.innerHTML = `<b>Operator:</b> Assigned ticket to "${val}". Ticket status updated to In Progress.`;
+                timeline.appendChild(note);
+            } else {
+                // Move card back to Open swimlane
+                const laneOpen = document.getElementById('lane-open');
+                laneOpen.appendChild(card);
+            }
+            
+            updateSwimlaneCounts();
+        }
+
+        // Add Operator Note
+        function addInternalNote() {
+            const input = document.getElementById('newNoteInput');
+            const noteText = input.value;
+            if(!noteText) return;
+            
+            const timeline = document.getElementById('notesTimeline');
+            const bubble = document.createElement('div');
+            bubble.className = "note-bubble";
+            bubble.innerHTML = `<b>Operator:</b> ${noteText}`;
+            timeline.appendChild(bubble);
+            
+            timeline.scrollTop = timeline.scrollHeight;
+            input.value = "";
+        }
+
+        // Mark Ticket Resolved Action
+        function resolveTicketAction() {
+            const card = document.getElementById(activeTicketId);
+            const laneResolved = document.getElementById('lane-resolved');
+            
+            card.querySelector('.badge').className = 'badge badge-success';
+            card.querySelector('.badge').innerText = 'Resolved';
+            
+            const sla = card.querySelector('.sla-timer');
+            if(sla) sla.parentNode.removeChild(sla);
+            
+            laneResolved.appendChild(card);
+            
+            closeDrawer();
+            updateSwimlaneCounts();
+            alert(`Ticket ${activeTicketId} marked as Resolved. Resident notified.`);
+        }
+
+        // Recalculate column counters
+        function updateSwimlaneCounts() {
+            document.getElementById('badge-open').innerText = document.getElementById('lane-open').querySelectorAll('.ticket-card').length;
+            document.getElementById('badge-progress').innerText = document.getElementById('lane-progress').querySelectorAll('.ticket-card').length;
+            document.getElementById('badge-resolved').innerText = document.getElementById('lane-resolved').querySelectorAll('.ticket-card').length;
+        }
+    </script>
+</body>
+</html>
